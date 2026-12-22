@@ -159,6 +159,14 @@ var localServerStartCmd = &console.Command{
 			}
 		}
 
+		taken, err := proxyConfig.ReplaceDirTargets(projectDir, config.Proxy.Targets)
+		if err != nil {
+			return errors.WithStack(err)
+		}
+		for name, dir := range taken {
+			ui.Warning(fmt.Sprintf(`The "%s" proxy domain was used by "%s", it now belongs to this project`, name, dir))
+		}
+
 		reexec.NotifyForeground("tls")
 		if !config.HTTP.NoTLS && config.HTTP.PKCS12 == "" {
 			ca, err := cert.NewCA(filepath.Join(homeDir, "certs"))
@@ -296,6 +304,10 @@ var localServerStartCmd = &console.Command{
 		if proxyConf, err := proxy.Load(homeDir); err == nil {
 			for _, domain := range proxyConf.GetDomains(projectDir) {
 				msg += fmt.Sprintf("\n     <href=%s://%s>%s://%s</>", scheme, domain, scheme, domain)
+			}
+
+			for _, target := range formatTargets(proxyConf.TargetScheme(), proxyConf.GetTargets(projectDir)) {
+				msg += "\n     " + target
 			}
 
 			domains := proxyConf.GetReachableDomains(projectDir)

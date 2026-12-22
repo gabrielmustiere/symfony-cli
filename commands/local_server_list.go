@@ -85,6 +85,11 @@ func printConfiguredServers() error {
 				table.Append([]string{"", "", terminal.Formatf("<href=%s://%s>%s</>", project.Scheme, domain, domain)})
 			}
 		}
+		for _, target := range formatTargets(project.TargetScheme, project.Targets) {
+			if err := table.Append([]string{"", "", terminal.Format(target)}); err != nil {
+				return errors.WithStack(err)
+			}
+		}
 	}
 	table.Render()
 	return nil

@@ -43,7 +43,8 @@ import (
 
 type Proxy struct {
 	*Config
-	proxy *goproxy.ProxyHttpServer
+	proxy   *goproxy.ProxyHttpServer
+	handler http.Handler
 }
 
 func tlsToLocalWebServer(proxy *goproxy.ProxyHttpServer, tlsConfig *tls.Config, localPort int) *goproxy.ConnectAction {
@@ -244,6 +245,7 @@ func New(config *Config, ca *cert.CA, logger *log.Logger, debug bool, appVersion
 		// We didn't manage to get a tls.Config, we can't fulfill this request hijacking TLS
 		return goproxy.RejectConnect, backend
 	})
+	p.handler = p.withTargets(proxy, proxyTLSConfig, logger)
 	cond.DoFunc(func(r *http.Request, ctx *goproxy.ProxyCtx) (*http.Request, *http.Response) {
 		hostName, hostPort, err := net.SplitHostPort(r.Host)
 		if err != nil {
@@ -316,7 +318,7 @@ func New(config *Config, ca *cert.CA, logger *log.Logger, debug bool, appVersion
 
 func (p *Proxy) Start() error {
 	go p.Watch()
-	return errors.WithStack(http.ListenAndServe(":"+strconv.Itoa(p.Port), p.proxy))
+	return errors.WithStack(http.ListenAndServe(":"+strconv.Itoa(p.Port), p.handler))
 }
 
 func (p *Proxy) servePacFile(w http.ResponseWriter, r *http.Request) {
@@ -375,6 +377,8 @@ func (p *Proxy) serveIndex(w http.ResponseWriter, r *http.Request) {
 			content += "<br>"
 		}
 	}
+	content += "</table>"
+	content += p.targetsIndex()
 	w.Write([]byte(html.WrapHTML("Proxy Index", html.CreateTerminal(content), "")))
 }
 

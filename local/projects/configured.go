@@ -23,6 +23,9 @@ type ConfiguredProject struct {
 	Port    int      `json:"port"`
 	Scheme  string   `json:"scheme"`
 	Domains []string `json:"domains"`
+	// Targets are the other local servers exposed by the proxy for the project, indexed by domain
+	Targets      map[string]string `json:"targets,omitempty"`
+	TargetScheme string            `json:"target_scheme,omitempty"`
 }
 
 func GetConfiguredAndRunning(proxyProjects, runningProjects map[string]*ConfiguredProject) (map[string]*ConfiguredProject, error) {

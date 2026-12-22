@@ -44,6 +44,7 @@ type Config struct {
 	Port int    `json:"port"`
 	// only here so that we can unmarshal :(
 	TmpDomains map[string]string `json:"domains"`
+	Targets    map[string]Target `json:"targets,omitempty"`
 	path       string
 
 	mu      sync.RWMutex
@@ -103,7 +104,13 @@ func ToConfiguredProjects() (map[string]*projects.ConfiguredProject, error) {
 	if err != nil {
 		return nil, err
 	}
-	dirs := proxyConf.Dirs()
+	dirs := map[string]bool{}
+	for dir := range proxyConf.Dirs() {
+		dirs[dir] = true
+	}
+	for _, dir := range proxyConf.targetDirs() {
+		dirs[dir] = true
+	}
 	for dir := range dirs {
 		shortDir := dir
 		if strings.HasPrefix(dir, userHomeDir) {
@@ -113,6 +120,10 @@ func ToConfiguredProjects() (map[string]*projects.ConfiguredProject, error) {
 		ps[shortDir] = &projects.ConfiguredProject{
 			Domains: proxyConf.GetDomains(dir),
 			Scheme:  "https",
+		}
+		if targets := proxyConf.GetTargets(dir); len(targets) > 0 {
+			ps[shortDir].Targets = targets
+			ps[shortDir].TargetScheme = proxyConf.TargetScheme()
 		}
 	}
 	return ps, nil
@@ -193,6 +204,7 @@ func (c *Config) ReplaceDirDomains(dir string, domains []string) error {
 		if strings.HasSuffix(d, c.TLD) {
 			return errors.Errorf(`domain "%s" must not end with the "%s" TLD, please remove the TLD`, d, c.TLD)
 		}
+		delete(c.Targets, strings.ToLower(d))
 		c.domains[d] = dir
 	}
 	return c.Save()
@@ -205,6 +217,7 @@ func (c *Config) AddDirDomains(dir string, domains []string) error {
 		if strings.HasSuffix(d, c.TLD) {
 			return errors.Errorf(`domain "%s" must not end with the "%s" TLD, please remove the TLD`, d, c.TLD)
 		}
+		delete(c.Targets, strings.ToLower(d))
 		c.domains[d] = dir
 	}
 	return c.Save()
@@ -218,6 +231,7 @@ func (c *Config) RemoveDirDomains(domains []string) error {
 			return errors.Errorf(`domain "%s" must not end with the "%s" TLD, please remove the TLD`, d, c.TLD)
 		}
 		delete(c.domains, d)
+		delete(c.Targets, strings.ToLower(d))
 	}
 	return c.Save()
 }
@@ -248,6 +262,7 @@ func (c *Config) reload() {
 	c.SetDomains(config.TmpDomains)
 	c.mu.Lock()
 	c.TLD = config.TLD
+	c.Targets = config.Targets
 	c.mu.Unlock()
 }
 

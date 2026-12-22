@@ -21,8 +21,10 @@ package commands
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/symfony-cli/console"
@@ -77,6 +79,9 @@ func printWebServerStatus(projectDir string) error {
 			for _, domain := range proxyConf.GetDomains(projectDir) {
 				terminal.Printfln("    <href=%s://%s>%s://%s</>", pidFile.Scheme, domain, pidFile.Scheme, domain)
 			}
+			for _, target := range formatTargets(proxyConf.TargetScheme(), proxyConf.GetTargets(projectDir)) {
+				terminal.Println("    " + target)
+			}
 		}
 	}
 
@@ -127,4 +132,13 @@ func watchedPaths(dir string, paths []string) []string {
 		}
 	}
 	return formatted
+}
+
+// formatTargets describes servers exposed by the proxy, sorted by domain
+func formatTargets(scheme string, targets map[string]string) []string {
+	lines := []string{}
+	for _, domain := range slices.Sorted(maps.Keys(targets)) {
+		lines = append(lines, fmt.Sprintf("<href=%s://%s>%s://%s</> (%s)", scheme, domain, scheme, domain, targets[domain]))
+	}
+	return lines
 }

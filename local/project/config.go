@@ -67,6 +67,8 @@ type config struct {
 	}
 	Proxy struct {
 		Domains []string
+		// Targets maps domains to arbitrary local servers
+		Targets map[string]string
 	}
 }
 
@@ -99,6 +101,14 @@ func NewConfigFromDirectory(logger zerolog.Logger, homeDir, projectDir string) (
 	for k, v := range config.Workers {
 		if len(v.Cmd) == 0 {
 			return nil, errors.Errorf(`The command for the "%s" worker entry cannot be empty.`, k)
+		}
+	}
+
+	for _, domain := range config.Proxy.Domains {
+		for target := range config.Proxy.Targets {
+			if strings.EqualFold(domain, target) {
+				return nil, errors.Errorf(`The "%s" domain cannot be both in "proxy.domains" and "proxy.targets".`, domain)
+			}
 		}
 	}
 
@@ -176,7 +186,13 @@ func (config *config) mergeWithFileConfig(fileConfig fileConfig) {
 	}
 
 	if fileConfig.Proxy != nil {
-		config.Proxy.Domains = fileConfig.Proxy.Domains
+		// a file that only defines targets does not reset domains
+		if fileConfig.Proxy.Domains != nil || fileConfig.Proxy.Targets == nil {
+			config.Proxy.Domains = fileConfig.Proxy.Domains
+		}
+		if fileConfig.Proxy.Targets != nil {
+			config.Proxy.Targets = fileConfig.Proxy.Targets
+		}
 	}
 
 	if fileConfig.Workers != nil {
@@ -257,7 +273,8 @@ type fileConfig struct {
 	Daemon    *bool `yaml:"daemon"`
 
 	Proxy *struct {
-		Domains []string `yaml:"domains"`
+		Domains []string          `yaml:"domains"`
+		Targets map[string]string `yaml:"targets"`
 	} `yaml:"proxy"`
 	HTTP *struct {
 		DocumentRoot  *string `yaml:"document_root"`

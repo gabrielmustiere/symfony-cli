@@ -245,3 +245,36 @@ func (s *ConfigSuite) TestEmptyConfigFile(c *C) {
 	c.Assert(config.HTTP, IsNil)
 	c.Assert(config.Workers, IsNil)
 }
+
+func (s *ConfigSuite) TestProxyTargets(c *C) {
+	dir := c.MkDir()
+	write := func(suffix, content string) {
+		c.Assert(os.WriteFile(filepath.Join(dir, ConfigFilePrefix+suffix), []byte(content), 0644), IsNil)
+	}
+	write(".yaml", "proxy:\n  domains: [back]\n  targets:\n    front: http://localhost:3000\n    api: 4000\n")
+
+	config, err := NewConfigFromDirectory(zerolog.Nop(), "", dir)
+	c.Assert(err, IsNil)
+	c.Check(config.Proxy.Targets, DeepEquals, map[string]string{"front": "http://localhost:3000", "api": "4000"})
+
+	// overriding targets keeps domains
+	write(".override.yaml", "proxy:\n  targets:\n    front: localhost:5173\n")
+	config, err = NewConfigFromDirectory(zerolog.Nop(), "", dir)
+	c.Assert(err, IsNil)
+	c.Check(config.Proxy.Domains, DeepEquals, []string{"back"})
+	c.Check(config.Proxy.Targets, DeepEquals, map[string]string{"front": "localhost:5173"})
+
+	// domains can still be reset
+	for _, reset := range []string{"proxy: {}\n", "proxy:\n  domains: ~\n", "proxy:\n  domains: []\n"} {
+		write(".override.yaml", reset)
+		config, err = NewConfigFromDirectory(zerolog.Nop(), "", dir)
+		c.Assert(err, IsNil)
+		c.Check(config.Proxy.Domains, HasLen, 0)
+		c.Check(config.Proxy.Targets, HasLen, 2)
+	}
+
+	// a domain has only one destination
+	write(".override.yaml", "proxy:\n  domains: [Front]\n")
+	_, err = NewConfigFromDirectory(zerolog.Nop(), "", dir)
+	c.Check(err, ErrorMatches, `.*"Front" domain cannot be both.*`)
+}

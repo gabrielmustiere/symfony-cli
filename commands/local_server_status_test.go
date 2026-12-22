@@ -26,6 +26,14 @@ import (
 	"testing"
 )
 
+func TestFormatTargets(t *testing.T) {
+	got := formatTargets("https", map[string]string{"b.wip": "3000", "a.wip": "http://localhost:4000"})
+	want := []string{"<href=https://a.wip>https://a.wip</> (http://localhost:4000)", "<href=https://b.wip>https://b.wip</> (3000)"}
+	if !slices.Equal(got, want) {
+		t.Errorf("formatTargets() = %q, want %q", got, want)
+	}
+}
+
 func TestWatchedPaths(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "php.ini")
